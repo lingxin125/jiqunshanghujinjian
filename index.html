@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>邮付管家 - 集群商户入网</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome 图标库 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        postal: {
+                            50: '#eef8f2',
+                            100: '#d5efdf',
+                            200: '#ade0c1',
+                            300: '#7dcda0',
+                            400: '#4db87e',
+                            500: '#34a368',
+                            600: '#2e945e',
+                            700: '#27854f',
+                            800: '#1e7a42',
+                            900: '#1a6b39',
+                            950: '#0f4d27',
+                        },
+                        gold: {
+                            400: '#f0c75e',
+                            500: '#e6b84d',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Noto Sans SC"', 'system-ui', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'card': '0 2px 16px rgba(0, 130, 66, 0.08)',
+                        'card-hover': '0 8px 32px rgba(0, 130, 66, 0.15)',
+                        'btn': '0 4px 14px rgba(0, 130, 66, 0.3)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        *, *::before, *::after { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+        html { height: 100%; }
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            margin: 0; padding: 0;
+            min-height: 100%;
+            overflow-x: hidden;
+            background: #f0f2f5;
+        }
+
+        /* 移动端全屏，桌面居中模拟 */
+        .app-shell {
+            width: 100%;
+            min-height: 100vh;
+            min-height: 100dvh;
+            background: white;
+            position: relative;
+            overflow-x: hidden;
+            margin: 0 auto;
+        }
+        @media (min-width: 480px) {
+            body { display: flex; justify-content: center; }
+            .app-shell {
+                max-width: 400px;
+                box-shadow: 0 0 60px rgba(0,0,0,0.08);
+            }
+        }
+
+        /* 安全区域（刘海屏） */
+        .safe-top { padding-top: env(safe-area-inset-top, 0); }
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0); }
+
+        /* 页面切换 */
+        .page {
+            display: none;
+            opacity: 0;
+            transform: translateX(30px);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+        .page.active { display: flex; flex-direction: column; }
+        .page.show { opacity: 1; transform: translateX(0); }
+        .page.exit { opacity: 0; transform: translateX(-30px); }
+
+        /* 卡片触摸反馈 */
+        .menu-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+        .menu-card:active { transform: scale(0.97); }
+
+        /* 底部弹出框 */
+        .sheet-overlay { opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+        .sheet-overlay.show { opacity: 1; pointer-events: auto; }
+        .sheet-panel { transform: translateY(100%); transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1); }
+        .sheet-overlay.show .sheet-panel { transform: translateY(0); }
+
+        /* 上传区域 */
+        .upload-box {
+            border: 2px dashed #d5efdf;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+        .upload-box:active { border-color: #34a368; background: #eef8f2; }
+        .upload-box.uploaded { border-style: solid; border-color: #4db87e; background: #eef8f2; }
+
+        /* 表单输入 */
+        .form-input {
+            border: none;
+            border-bottom: 1.5px solid #e5e7eb;
+            transition: border-color 0.2s ease;
+            outline: none;
+            background: transparent;
+            width: 100%;
+            font-size: 14px;
+        }
+        .form-input:focus { border-color: #34a368; }
+
+        /* 步骤圆点 */
+        .step-dot { width: 8px; height: 8px; border-radius: 50%; transition: all 0.3s ease; }
+        .step-dot.active { background: #34a368; box-shadow: 0 0 0 3px rgba(52, 163, 104, 0.15); }
+        .step-dot.done { background: #4db87e; }
+        .step-dot.inactive { background: #d1d5db; }
+
+        /* 标签 */
+        .tag-chip { transition: all 0.2s ease; }
+        .tag-chip.selected { background: #eef8f2 !important; border-color: #34a368 !important; color: #34a368 !important; }
+
+        /* 顶部渐变 */
+        .header-bg {
+            background: linear-gradient(135deg, #27854f 0%, #34a368 40%, #4db87e 100%);
+            position: relative; overflow: hidden;
+        }
+        .header-bg::after {
+            content: '';
+            position: absolute; top: -60%; right: -30%;
+            width: 240px; height: 240px;
+            background: radial-gradient(circle, rgba(255,255,255,0.06) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+
+        /* 分区标题 */
+        .section-badge {
+            background: linear-gradient(135deg, #27854f, #4db87e);
+            color: white; padding: 5px 16px;
+            border-radius: 6px; font-weight: 600;
+            font-size: 14px; display: inline-block;
+            letter-spacing: 0.5px;
+        }
+
+        /* 图标容器 */
+        .icon-wrap {
+            width: 52px; height: 52px; border-radius: 14px;
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+
+        /* 浮动动画 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-3px); }
+        }
+        .float-icon { animation: float 3s ease-in-out infinite; }
+
+        /* 滚动条隐藏 */
+        .scroll-hide::-webkit-scrollbar { display: none; }
+        .scroll-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* 触摸优化 */
+        button, [role="button"], .menu-card { touch-action: manipulation; }
+        input { font-size: 16px !important; }
+
+        /* 小程序胶囊按钮 */
+        .capsule-btn {
+            display: flex;
+            align-items: center;
+            border: 1px solid rgba(255,255,255,0.35);
+            border-radius: 17px;
+            height: 32px;
+            overflow: hidden;
+            background: rgba(0,0,0,0.08);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        .capsule-btn .cap-dot {
+            width: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .capsule-btn .cap-divider {
+            width: 1px;
+            height: 18px;
+            background: rgba(255,255,255,0.3);
+        }
+        .capsule-btn .cap-close {
+            width: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+
+        <!-- ==================== 页面1: 主菜单 ==================== -->
+        <div id="page1" class="page active min-h-screen">
+            <!-- 顶部 -->
+            <div class="header-bg safe-top px-4 pt-3 pb-5">
+                <div class="flex items-center justify-between">
+                    <button class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center">
+                        <i class="fa-solid fa-chevron-left text-white text-sm"></i>
+                    </button>
+                    <h1 class="text-white text-[17px] font-semibold tracking-wider">邮付管家</h1>
+                    <div class="capsule-btn">
+                        <div class="cap-dot"><i class="fa-solid fa-ellipsis text-white text-xs"></i></div>
+                        <div class="cap-divider"></div>
+                        <div class="cap-close"><i class="fa-solid fa-circle-dot text-white text-[10px]"></i></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 卡片列表 -->
+            <div class="px-4 pt-4 pb-10 space-y-3 flex-1 safe-bottom">
+                <!-- 填写资料开户 -->
+                <div class="menu-card bg-white rounded-2xl p-4 shadow-card flex items-center gap-4 cursor-pointer border border-gray-100" onclick="showToast('填写资料开户')">
+                    <div class="icon-wrap bg-postal-50">
+                        <i class="fa-solid fa-file-lines text-postal-800 text-xl float-icon"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h3 class="text-[15px] font-semibold text-gray-900">填写资料开户</h3>
+                        <p class="text-gray-400 text-xs mt-1 leading-relaxed">请提前准备好商户资料<br>以及相应证照照片</p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-gray-300 text-xs"></i>
+                </div>
+
+                <!-- 扫码开户 -->
+                <div class="menu-card bg-white rounded-2xl p-4 shadow-card flex items-center gap-4 cursor-pointer border border-gray-100" onclick="showToast('扫码开户')">
+                    <div class="icon-wrap bg-postal-50">
+                        <i class="fa-solid fa-qrcode text-postal-800 text-xl float-icon" style="animation-delay:0.5s"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h3 class="text-[15px] font-semibold text-gray-900">扫码开户</h3>
+                        <p class="text-gray-400 text-xs mt-1 leading-relaxed">可扫描空码填写资料进件，<br>进件成功后，该码即为收款码</p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-gray-300 text-xs"></i>
+                </div>
+
+                <!-- 推荐商户 -->
+                <div class="menu-card bg-white rounded-2xl p-4 shadow-card flex items-center gap-4 cursor-pointer border border-gray-100" onclick="showToast('推荐商户')">
+                    <div class="icon-wrap bg-postal-50">
+                        <i class="fa-solid fa-users text-postal-800 text-xl float-icon" style="animation-delay:1s"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h3 class="text-[15px] font-semibold text-gray-900">推荐商户</h3>
+                        <p class="text-gray-400 text-xs mt-1 leading-relaxed">提供转介绍的商户<br>帮助拓展业务，发现潜在的合作伙伴</p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-gray-300 text-xs"></i>
+                </div>
+
+                <!-- 集群认证商户开户（新增入口） -->
+                <div class="menu-card bg-white rounded-2xl p-4 shadow-card flex items-center gap-4 cursor-pointer border border-gray-100" onclick="navigateTo(3)">
+                    <div class="icon-wrap bg-postal-50">
+                        <i class="fa-solid fa-shield-halved text-postal-800 text-xl float-icon" style="animation-delay:1.5s"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h3 class="text-[15px] font-semibold text-gray-900">集群认证商户开户</h3>
+                            <span class="text-[10px] bg-postal-500 text-white px-1.5 py-0.5 rounded font-medium">NEW</span>
+                        </div>
+                        <p class="text-gray-400 text-xs mt-1 leading-relaxed">集群认证客户专属通道<br>快速完成商户入网开户</p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-gray-300 text-xs"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 页面2: 开户确认（已注释，需求变更：跳过此步骤） ====================
+        <div id="page2" class="page min-h-screen">
+            <div class="header-bg safe-top px-4 pt-3 pb-12">
+                <div class="flex items-center justify-between">
+                    <button class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center" onclick="navigateTo(1)">
+                        <i class="fa-solid fa-chevron-left text-white text-sm"></i>
+                    </button>
+                    <h1 class="text-white text-[17px] font-semibold tracking-wider">邮付管家</h1>
+                    <div class="capsule-btn">
+                        <div class="cap-dot"><i class="fa-solid fa-ellipsis text-white text-xs"></i></div>
+                        <div class="cap-divider"></div>
+                        <div class="cap-close"><i class="fa-solid fa-circle-dot text-white text-[10px]"></i></div>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-t-3xl -mt-6 relative z-10 flex-1 flex flex-col" style="min-height: calc(100vh - 80px); min-height: calc(100dvh - 80px);">
+                <div class="flex items-center justify-center gap-8 py-5 border-b border-gray-100">
+                    <div class="flex items-center gap-2">
+                        <div class="step-dot active"></div>
+                        <span class="text-sm font-medium text-postal-800">开户确认</span>
+                    </div>
+                    <div class="w-10 h-px bg-gray-200"></div>
+                    <div class="flex items-center gap-2">
+                        <div class="step-dot inactive"></div>
+                        <span class="text-sm text-gray-400">基本信息</span>
+                    </div>
+                </div>
+                <div class="flex-1 px-5 pt-5 pb-28 scroll-hide overflow-y-auto">
+                    <div class="mb-7">
+                        <div class="flex items-center gap-2.5 mb-5">
+                            <div class="w-1 h-5 bg-postal-800 rounded-full"></div>
+                            <h2 class="text-[15px] font-semibold text-gray-900">开户类型、政策及关联信息</h2>
+                        </div>
+                        <div class="flex items-center justify-between py-4 border-b border-gray-100 cursor-pointer active:bg-gray-50 rounded-lg px-1 -mx-1" onclick="toggleSheet(true)">
+                            <span class="text-sm text-gray-600">开户政策</span>
+                            <div class="flex items-center gap-1.5">
+                                <span id="policyText" class="text-sm text-gray-400">请选择政策</span>
+                                <i class="fa-solid fa-chevron-down text-gray-300 text-[10px]"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-1 h-5 bg-postal-800 rounded-full"></div>
+                                <h2 class="text-[15px] font-semibold text-gray-900">商户标签</h2>
+                            </div>
+                            <button class="text-sm text-postal-700 font-medium flex items-center gap-1 active:opacity-70" onclick="toggleTagSheet(true)">
+                                选择标签
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                        <div id="tagArea" class="bg-gray-50 rounded-xl p-4 min-h-[56px] flex items-center">
+                            <span id="tagPlaceholder" class="text-sm text-gray-400">暂无标签</span>
+                            <div id="tagList" class="flex flex-wrap gap-2 hidden"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="absolute bottom-0 left-0 right-0 p-5 bg-gradient-to-t from-white via-white/95 to-transparent safe-bottom">
+                    <button id="nextBtn" class="w-full py-3.5 rounded-2xl text-[15px] font-semibold transition-all duration-300 bg-gray-200 text-gray-400" disabled onclick="navigateTo(3)">
+                        下一项
+                    </button>
+                </div>
+            </div>
+            <div id="policySheet" class="sheet-overlay fixed inset-0 z-50 flex items-end justify-center">
+                <div class="absolute inset-0 bg-black/40" onclick="toggleSheet(false)"></div>
+                <div class="sheet-panel w-full max-w-[400px] bg-white rounded-t-3xl relative z-10 safe-bottom">
+                    <div class="flex justify-center pt-3 pb-2">
+                        <div class="w-10 h-1 bg-gray-200 rounded-full"></div>
+                    </div>
+                    <h3 class="text-center text-gray-500 text-sm mb-4">请选择政策</h3>
+                    <div class="px-5 space-y-2">
+                        <label class="policy-option flex items-center gap-3 p-4 rounded-xl cursor-pointer border-2 border-transparent active:bg-postal-50 transition-all" onclick="selectPolicy(this, '集群认证客户政策')">
+                            <div class="w-5 h-5 rounded-full border-2 border-gray-300 flex items-center justify-center flex-shrink-0 policy-radio">
+                                <div class="w-2.5 h-2.5 rounded-full bg-postal-600 scale-0 transition-transform policy-dot"></div>
+                            </div>
+                            <span class="text-[15px] text-gray-800 font-medium">集群认证客户政策</span>
+                        </label>
+                        <label class="policy-option flex items-center gap-3 p-4 rounded-xl cursor-pointer border-2 border-transparent active:bg-gray-50 transition-all" onclick="selectPolicy(this, '非星级商户进件（不补贴）')">
+                            <div class="w-5 h-5 rounded-full border-2 border-gray-300 flex items-center justify-center flex-shrink-0 policy-radio">
+                                <div class="w-2.5 h-2.5 rounded-full bg-postal-600 scale-0 transition-transform policy-dot"></div>
+                            </div>
+                            <span class="text-[15px] text-gray-500">非星级商户进件（不补贴）</span>
+                        </label>
+                    </div>
+                    <div class="flex gap-3 px-5 mt-6 pb-6">
+                        <button class="flex-1 py-3 rounded-xl border-2 border-gray-200 text-gray-500 font-medium text-sm active:bg-gray-100" onclick="toggleSheet(false)">取消</button>
+                        <button class="flex-1 py-3 rounded-xl bg-postal-500 text-white font-medium text-sm shadow-btn active:bg-postal-600" onclick="confirmPolicy()">确定</button>
+                    </div>
+                </div>
+            </div>
+            <div id="tagSheet" class="sheet-overlay fixed inset-0 z-50 flex items-end justify-center">
+                <div class="absolute inset-0 bg-black/40" onclick="toggleTagSheet(false)"></div>
+                <div class="sheet-panel w-full max-w-[400px] bg-white rounded-t-3xl relative z-10 safe-bottom">
+                    <div class="flex justify-center pt-3 pb-2">
+                        <div class="w-10 h-1 bg-gray-200 rounded-full"></div>
+                    </div>
+                    <h3 class="text-center text-gray-500 text-sm mb-4">选择商户标签</h3>
+                    <div class="px-5 flex flex-wrap gap-2">
+                        <button class="tag-chip px-4 py-2 rounded-full border border-gray-200 text-sm text-gray-600" onclick="toggleTag(this)">餐饮美食</button>
+                        <button class="tag-chip px-4 py-2 rounded-full border border-gray-200 text-sm text-gray-600" onclick="toggleTag(this)">零售百货</button>
+                        <button class="tag-chip px-4 py-2 rounded-full border border-gray-200 text-sm text-gray-600" onclick="toggleTag(this)">生活服务</button>
+                        <button class="tag-chip px-4 py-2 rounded-full border border-gray-200 text-sm text-gray-600" onclick="toggleTag(this)">教育培训</button>
+                        <button class="tag-chip px-4 py-2 rounded-full border border-gray-200 text-sm text-gray-600" onclick="toggleTag(this)">医疗健康</button>
+                        <button class="tag-chip px-4 py-2 rounded-full border border-gray-200 text-sm text-gray-600" onclick="toggleTag(this)">交通出行</button>
+                    </div>
+                    <div class="flex gap-3 px-5 mt-6 pb-6">
+                        <button class="flex-1 py-3 rounded-xl border-2 border-gray-200 text-gray-500 font-medium text-sm active:bg-gray-100" onclick="toggleTagSheet(false)">取消</button>
+                        <button class="flex-1 py-3 rounded-xl bg-postal-500 text-white font-medium text-sm shadow-btn active:bg-postal-600" onclick="confirmTags()">确定</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        ==================== 页面2结束 ====================  -->
+
+        <!-- ==================== 页面3: 基本信息填写 ==================== -->
+        <div id="page3" class="page min-h-screen">
+            <div class="header-bg safe-top px-4 pt-3 pb-12">
+                <div class="flex items-center justify-between">
+                    <button class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center" onclick="navigateTo(1)">
+                        <i class="fa-solid fa-chevron-left text-white text-sm"></i>
+                    </button>
+                    <h1 class="text-white text-[17px] font-semibold tracking-wider">邮付管家</h1>
+                    <div class="capsule-btn">
+                        <div class="cap-dot"><i class="fa-solid fa-ellipsis text-white text-xs"></i></div>
+                        <div class="cap-divider"></div>
+                        <div class="cap-close"><i class="fa-solid fa-circle-dot text-white text-[10px]"></i></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-t-3xl -mt-6 relative z-10 flex-1">
+                <div class="px-5 pt-6 pb-10 scroll-hide overflow-y-auto safe-bottom" style="max-height: calc(100vh - 90px); max-height: calc(100dvh - 90px);">
+                    <!-- === 客户信息 === -->
+                    <div class="mb-8">
+                        <div class="section-badge mb-5">
+                            <i class="fa-solid fa-user mr-1.5 text-xs"></i>客户信息
+                        </div>
+                        <div class="space-y-5">
+                            <div class="flex items-center gap-3">
+                                <label class="text-sm text-gray-500 w-20 flex-shrink-0">客户名称：</label>
+                                <input type="text" class="form-input py-2" placeholder="个人或经营简称">
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <label class="text-sm text-gray-500 w-20 flex-shrink-0">联系方式：</label>
+                                <input type="tel" class="form-input py-2" placeholder="请输入联系电话">
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <label class="text-sm text-gray-500 w-20 flex-shrink-0">客户地址：</label>
+                                <input type="text" class="form-input py-2" placeholder="请输入详细地址">
+                            </div>
+                            <!-- 地图选点 -->
+                            <div class="upload-box rounded-xl h-28 flex flex-col items-center justify-center gap-2 cursor-pointer bg-gray-50/60 active:bg-postal-50" onclick="showToast('地图选点功能')">
+                                <i class="fa-solid fa-location-dot text-postal-400 text-2xl"></i>
+                                <span class="text-xs text-gray-400">（地图选点）</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- === 经营信息 === -->
+                    <div class="mb-8">
+                        <div class="section-badge mb-5">
+                            <i class="fa-solid fa-store mr-1.5 text-xs"></i>经营信息
+                        </div>
+                        <div class="grid grid-cols-2 gap-3 mb-5">
+                            <div class="upload-box rounded-xl aspect-[4/3] flex flex-col items-center justify-center gap-2 cursor-pointer bg-gray-50/60 active:bg-postal-50" onclick="simulateUpload(this, '营业执照', 'business')">
+                                <i class="fa-solid fa-image text-postal-300 text-xl"></i>
+                                <span class="text-[11px] text-gray-400 text-center leading-tight px-1">营业执照/门头照</span>
+                            </div>
+                            <div class="upload-box rounded-xl aspect-[4/3] flex flex-col items-center justify-center gap-2 cursor-pointer bg-gray-50/60 active:bg-postal-50" onclick="simulateUpload(this, '辅助材料')">
+                                <i class="fa-solid fa-image text-postal-300 text-xl"></i>
+                                <span class="text-[11px] text-gray-400 text-center leading-tight px-1">其它辅助证明材料<br>/场景照</span>
+                            </div>
+                        </div>
+                        <div class="space-y-5">
+                            <div class="flex items-center gap-3">
+                                <label class="text-sm text-gray-500 flex-shrink-0" style="width:110px">客户经营名称：</label>
+                                <input id="bizName" type="text" class="form-input py-2" placeholder="请输入经营名称">
+                            </div>
+                            <div class="flex items-start gap-3">
+                                <label class="text-sm text-gray-500 flex-shrink-0 pt-2" style="width:110px">客户经营统一<br>信用代码：</label>
+                                <input id="bizCode" type="text" class="form-input py-2 flex-1" placeholder="请输入统一信用代码">
+                            </div>
+                            <p class="text-[11px] text-postal-600 leading-relaxed">*根据营业执照图片识别执照号，如非营业执照图片则需要手动填入信息</p>
+                        </div>
+                    </div>
+
+                    <!-- === 结算信息 === -->
+                    <div class="mb-6">
+                        <div class="section-badge mb-5">
+                            <i class="fa-solid fa-credit-card mr-1.5 text-xs"></i>结算信息
+                        </div>
+                        <div class="grid grid-cols-2 gap-3 mb-3">
+                            <div class="upload-box rounded-xl aspect-[4/3] flex flex-col items-center justify-center gap-2 cursor-pointer bg-gray-50/60 active:bg-postal-50" onclick="simulateUpload(this, '身份证正面', 'idFront')">
+                                <i class="fa-solid fa-id-card text-postal-300 text-xl"></i>
+                                <span class="text-[11px] text-gray-400 text-center">结算人身份证正面</span>
+                            </div>
+                            <div class="upload-box rounded-xl aspect-[4/3] flex flex-col items-center justify-center gap-2 cursor-pointer bg-gray-50/60 active:bg-postal-50" onclick="simulateUpload(this, '身份证背面')">
+                                <i class="fa-solid fa-id-card-clip text-postal-300 text-xl"></i>
+                                <span class="text-[11px] text-gray-400 text-center">结算人身份证背面</span>
+                            </div>
+                            <div class="upload-box rounded-xl aspect-[4/3] flex flex-col items-center justify-center gap-2 cursor-pointer bg-gray-50/60 active:bg-postal-50" onclick="simulateUpload(this, '银行卡', 'bankCard')">
+                                <i class="fa-solid fa-credit-card text-postal-300 text-xl"></i>
+                                <span class="text-[11px] text-gray-400">银行卡照片</span>
+                            </div>
+                        </div>
+                        <div class="space-y-5">
+                            <div class="flex items-center gap-3">
+                                <label class="text-sm text-gray-500 w-24 flex-shrink-0">结算人姓名：</label>
+                                <input id="settleName" type="text" class="form-input py-2" placeholder="请输入姓名">
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <label class="text-sm text-gray-500 w-24 flex-shrink-0">身份证号：</label>
+                                <input id="settleId" type="text" class="form-input py-2" placeholder="请输入身份证号">
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <label class="text-sm text-gray-500 w-24 flex-shrink-0">结算卡号：</label>
+                                <input id="settleCard" type="text" class="form-input py-2" placeholder="请输入银行卡号">
+                            </div>
+                            <p class="text-[11px] text-postal-600 leading-relaxed">根据上传图片自动识别输入信息，可传入对公结算信息 手动输入对公账号</p>
+                        </div>
+                    </div>
+
+                    <!-- 提交按钮 -->
+                    <button class="w-full py-3.5 rounded-2xl bg-postal-500 text-white text-[15px] font-semibold shadow-btn active:bg-postal-600 active:scale-[0.98] transition-all duration-200 mt-2 mb-4" onclick="handleSubmit()">
+                        提交开户
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast -->
+        <div id="toast" class="fixed top-20 left-1/2 bg-gray-800/90 text-white text-sm px-5 py-2.5 rounded-xl z-[100] opacity-0 pointer-events-none transition-all duration-300 backdrop-blur-sm whitespace-nowrap" style="transform: translate(-50%, -10px);">
+            <span id="toastText"></span>
+        </div>
+
+        <!-- 成功弹窗 -->
+        <div id="successModal" class="sheet-overlay fixed inset-0 z-50 flex items-center justify-center px-8">
+            <div class="absolute inset-0 bg-black/40"></div>
+            <div class="sheet-panel bg-white rounded-3xl p-8 relative z-10 text-center w-full max-w-[320px]" style="transform: scale(0.9); transition: transform 0.3s ease;">
+                <div class="w-16 h-16 bg-postal-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fa-solid fa-check text-postal-800 text-2xl"></i>
+                </div>
+                <h3 class="text-lg font-semibold text-gray-900 mb-2">提交成功</h3>
+                <p class="text-sm text-gray-500 mb-6">您的开户申请已提交，请等待审核结果</p>
+                <button class="w-full py-3 rounded-xl bg-postal-500 text-white font-medium text-sm shadow-btn active:bg-postal-600" onclick="closeSuccess()">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        let selectedPolicy = '';
+        let selectedTags = [];
+
+        // 页面导航
+        function navigateTo(page) {
+            const current = document.getElementById('page' + currentPage);
+            const target = document.getElementById('page' + page);
+            const isBack = page < currentPage;
+
+            current.style.transform = isBack ? 'translateX(30px)' : 'translateX(-30px)';
+            current.style.opacity = '0';
+
+            target.style.display = 'flex';
+            target.classList.add('active');
+            target.style.transform = isBack ? 'translateX(-30px)' : 'translateX(30px)';
+            target.style.opacity = '0';
+
+            setTimeout(() => {
+                current.classList.remove('active', 'show');
+                current.style.display = 'none';
+                current.style.transform = '';
+                current.style.opacity = '';
+
+                requestAnimationFrame(() => {
+                    target.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+                    target.style.transform = 'translateX(0)';
+                    target.style.opacity = '1';
+                    target.classList.add('show');
+                });
+
+                currentPage = page;
+                window.scrollTo(0, 0);
+            }, 200);
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            const p = document.getElementById('page1');
+            p.style.display = 'flex';
+            requestAnimationFrame(() => p.classList.add('show'));
+        });
+
+        // 政策弹出框
+        function toggleSheet(show) {
+            document.getElementById('policySheet').classList.toggle('show', show);
+            if (show) document.body.style.overflow = 'hidden';
+            else document.body.style.overflow = '';
+        }
+
+        function selectPolicy(el, name) {
+            document.querySelectorAll('.policy-option').forEach(opt => {
+                opt.style.borderColor = 'transparent';
+                opt.querySelector('.policy-radio').style.borderColor = '#d1d5db';
+                opt.querySelector('.policy-dot').style.transform = 'scale(0)';
+            });
+            el.style.borderColor = '#d5efdf';
+            el.querySelector('.policy-radio').style.borderColor = '#34a368';
+            el.querySelector('.policy-dot').style.transform = 'scale(1)';
+            selectedPolicy = name;
+        }
+
+        function confirmPolicy() {
+            if (!selectedPolicy) { showToast('请先选择政策'); return; }
+            const t = document.getElementById('policyText');
+            t.textContent = selectedPolicy;
+            t.className = 'text-sm text-postal-800 font-medium';
+            toggleSheet(false);
+            updateNextBtn();
+        }
+
+        // 标签弹出框
+        function toggleTagSheet(show) {
+            document.getElementById('tagSheet').classList.toggle('show', show);
+            if (show) document.body.style.overflow = 'hidden';
+            else document.body.style.overflow = '';
+        }
+
+        function toggleTag(el) { el.classList.toggle('selected'); }
+
+        function confirmTags() {
+            selectedTags = Array.from(document.querySelectorAll('.tag-chip.selected')).map(t => t.textContent);
+            const list = document.getElementById('tagList');
+            const ph = document.getElementById('tagPlaceholder');
+            if (selectedTags.length) {
+                ph.classList.add('hidden');
+                list.classList.remove('hidden');
+                list.innerHTML = selectedTags.map(t =>
+                    `<span class="inline-flex items-center px-3 py-1.5 bg-postal-50 text-postal-800 text-xs rounded-full font-medium border border-postal-200">${t}</span>`
+                ).join('');
+            } else {
+                ph.classList.remove('hidden');
+                list.classList.add('hidden');
+            }
+            toggleTagSheet(false);
+            updateNextBtn();
+        }
+
+        function updateNextBtn() {
+            const btn = document.getElementById('nextBtn');
+            if (selectedPolicy) {
+                btn.disabled = false;
+                btn.className = 'w-full py-3.5 rounded-2xl text-[15px] font-semibold transition-all duration-300 bg-postal-500 text-white shadow-btn active:bg-postal-600 active:scale-[0.98]';
+            }
+        }
+
+        // 上传模拟 + OCR自动填充
+        function simulateUpload(el, name, ocrType) {
+            if (el.classList.contains('uploaded')) return;
+            el.classList.add('uploaded');
+            el.innerHTML = `<i class="fa-solid fa-circle-check text-postal-600 text-xl"></i><span class="text-[11px] text-postal-700 font-medium">${name}已上传</span>`;
+            showToast(name + '上传成功');
+
+            // OCR识别自动填充
+            if (ocrType) {
+                setTimeout(() => {
+                    showToast('正在OCR识别...');
+                    setTimeout(() => {
+                        ocrFill(ocrType);
+                        showToast('识别完成，已自动填充');
+                    }, 800);
+                }, 500);
+            }
+        }
+
+        // 模拟OCR逐字填充
+        function ocrFill(type) {
+            const data = {
+                business: { bizName: '邮乐小店（东风路店）', bizCode: '91420100MA4K5ABC12' },
+                idFront: { settleName: '张三', settleId: '420102199001011234' },
+                bankCard: { settleCard: '6217 0038 0000 1234 567' }
+            };
+            const fields = data[type];
+            if (!fields) return;
+            Object.entries(fields).forEach(([id, val]) => {
+                const input = document.getElementById(id);
+                if (!input || input.value) return;
+                input.value = '';
+                input.style.color = '#34a368';
+                let i = 0;
+                const timer = setInterval(() => {
+                    input.value = val.slice(0, ++i);
+                    if (i >= val.length) {
+                        clearInterval(timer);
+                        setTimeout(() => { input.style.color = ''; }, 600);
+                    }
+                }, 40);
+            });
+        }
+
+        // Toast
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastText').textContent = msg;
+            t.style.opacity = '1';
+            t.style.transform = 'translate(-50%, 0)';
+            setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translate(-50%, -10px)'; }, 1800);
+        }
+
+        // 提交
+        function handleSubmit() {
+            const m = document.getElementById('successModal');
+            m.classList.add('show');
+            setTimeout(() => { m.querySelector('.sheet-panel').style.transform = 'scale(1)'; }, 50);
+        }
+
+        function closeSuccess() {
+            const m = document.getElementById('successModal');
+            m.querySelector('.sheet-panel').style.transform = 'scale(0.9)';
+            setTimeout(() => m.classList.remove('show'), 200);
+        }
+    </script>
+</body>
+</html>
